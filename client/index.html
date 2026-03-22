@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>ComfyUI Bridge</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: Arial, sans-serif;
+    font-size: 12px;
+    color: #ccc;
+    background: #323232;
+    padding: 8px;
+    min-height: 100vh;
+    overflow-y: auto;
+  }
+  h3 { color: #eee; margin-bottom: 8px; font-size: 14px; }
+  .section { margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px solid #444; }
+  label { display: block; margin-bottom: 4px; color: #aaa; }
+  input[type="text"], input[type="number"] {
+    width: 100%;
+    padding: 4px 6px;
+    background: #1e1e1e;
+    border: 1px solid #555;
+    color: #eee;
+    border-radius: 3px;
+    margin-bottom: 6px;
+  }
+  button {
+    padding: 6px 12px;
+    background: #4a90d9;
+    color: #fff;
+    border: none;
+    border-radius: 3px;
+    cursor: pointer;
+    margin-right: 4px;
+    margin-bottom: 4px;
+    font-size: 11px;
+  }
+  button:hover { background: #5aa0e9; }
+  button:disabled { background: #555; cursor: default; }
+  button.danger { background: #d94a4a; }
+  button.danger:hover { background: #e95a5a; }
+  button.success { background: #4a9a4a; }
+  button.success:hover { background: #5aaa5a; }
+  button.small { padding: 3px 8px; font-size: 10px; }
+  .status {
+    padding: 6px;
+    border-radius: 3px;
+    margin-bottom: 8px;
+    font-weight: bold;
+    font-size: 11px;
+  }
+  .status.connected { background: #1a3a1a; color: #4ad94a; }
+  .status.disconnected { background: #3a1a1a; color: #d94a4a; }
+  .status.working { background: #3a3a1a; color: #d9d94a; }
+  .log {
+    background: #1e1e1e;
+    border: 1px solid #555;
+    padding: 6px;
+    max-height: 100px;
+    overflow-y: auto;
+    font-family: monospace;
+    font-size: 10px;
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+  select {
+    width: 100%;
+    padding: 4px 6px;
+    background: #1e1e1e;
+    border: 1px solid #555;
+    color: #eee;
+    border-radius: 3px;
+    margin-bottom: 6px;
+  }
+  textarea {
+    width: 100%;
+    padding: 4px 6px;
+    background: #1e1e1e;
+    border: 1px solid #555;
+    color: #eee;
+    border-radius: 3px;
+    margin-bottom: 6px;
+    font-family: Arial, sans-serif;
+    font-size: 12px;
+    resize: vertical;
+    min-height: 40px;
+  }
+  .row { display: flex; gap: 4px; }
+  .row > * { flex: 1; }
+  .node-map {
+    background: #1e1e1e;
+    border: 1px solid #555;
+    padding: 6px;
+    margin-bottom: 6px;
+    border-radius: 3px;
+  }
+  .node-map-item {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-bottom: 4px;
+    font-size: 11px;
+  }
+  .node-map-item .node-id { color: #888; min-width: 30px; }
+  .node-map-item .node-type { color: #4a90d9; }
+  .node-map-item .node-title { color: #eee; flex: 1; }
+  .node-map-item select { width: auto; flex: 1; margin: 0; }
+  .progress-bar {
+    height: 4px;
+    background: #555;
+    border-radius: 2px;
+    margin-bottom: 8px;
+    overflow: hidden;
+  }
+  .progress-bar .fill {
+    height: 100%;
+    background: #4a90d9;
+    width: 0%;
+    transition: width 0.3s;
+  }
+  .notice {
+    padding: 8px;
+    border-radius: 3px;
+    margin-bottom: 10px;
+    font-size: 11px;
+    line-height: 1.4;
+  }
+  .notice.warning {
+    background: #3a3214;
+    color: #e6cf75;
+    border: 1px solid #6f5f25;
+  }
+  .notice.error {
+    background: #3a1616;
+    color: #ffb3b3;
+    border: 1px solid #9c3c3c;
+    display: none;
+    white-space: pre-wrap;
+  }
+</style>
+</head>
+<body>
+
+<h3>ComfyUI Bridge</h3>
+
+<div class="notice warning">
+  If this panel is left floating outside Photoshop, Wine can keep it above other apps. Docking it inside Photoshop is the safest mode.
+</div>
+
+<div id="fatalError" class="notice error"></div>
+
+<div class="section">
+  <div id="status" class="status disconnected">Disconnected</div>
+  <div class="progress-bar"><div id="progressFill" class="fill"></div></div>
+  <label>ComfyUI Server</label>
+  <input type="text" id="server" value="127.0.0.1:8188" />
+  <button id="btnConnect" onclick="toggleConnection()">Connect</button>
+</div>
+
+<div class="section">
+  <h3>Workflow</h3>
+  <label>Filter</label>
+  <input type="text" id="workflowFilter" placeholder="Type to filter (e.g. PSD)" />
+  <label>Saved Workflows</label>
+  <div class="row">
+    <select id="workflowList"><option value="">-- Connect first --</option></select>
+    <button class="small" onclick="refreshWorkflows()">Refresh</button>
+  </div>
+  <div id="workflowInfo" style="margin-top:4px; font-size:10px; color:#888;"></div>
+</div>
+
+<div class="section">
+  <h3>Controls</h3>
+  <div id="promptNodes"><span style="color:#888">Select a workflow with #-tagged nodes to see controls</span></div>
+</div>
+
+<div class="section">
+  <h3>Input Nodes</h3>
+  <div id="inputNodes"><span style="color:#888">Select a workflow to see input nodes</span></div>
+</div>
+
+<div class="section">
+  <h3>Output Nodes</h3>
+  <div id="outputNodes"><span style="color:#888">Load a workflow to see output nodes</span></div>
+  <label style="margin-top:6px">Auto-import results as new layer</label>
+  <select id="autoImport">
+    <option value="yes">Yes</option>
+    <option value="no">No</option>
+  </select>
+</div>
+
+<div class="section">
+  <h3>Run</h3>
+  <label>Send</label>
+  <select id="sendMode">
+    <option value="document">Entire Document</option>
+    <option value="layer">Active Layer</option>
+  </select>
+  <div class="row">
+    <button class="success" onclick="sendAndQueue()">Send & Generate</button>
+    <button onclick="queuePrompt()">Queue Only</button>
+    <button class="danger" onclick="cancelQueue()">Cancel</button>
+  </div>
+</div>
+
+<div class="section">
+  <h3>Log</h3>
+  <div id="log" class="log"></div>
+</div>
+
+<script src="CSInterface.js"></script>
+<script src="main.js?v=20260322b"></script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+{
+  "server": "192.168.86.23:8188",
+  "sendMode": "document",
+  "autoImport": "yes",
+  "workflowFilter": "psd",
+  "lastWorkflow": "PSD_Kontext_Clean-2021.json"
+}
